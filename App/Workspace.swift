@@ -194,7 +194,7 @@ struct PlotsPane: View {
             } else {
                 ScrollView {
                     VStack(spacing: 12) {
-                        ForEach(shown) { s in PlotCard(sim: sim, spec: s, focus: $focus).frame(height: s.form == .map || shown.count == 1 ? 340 : 220) }
+                        ForEach(shown) { s in PlotCard(sim: sim, spec: s, focus: $focus).frame(height: s.form == .map || shown.count == 1 ? 380 : 270) }
                         Button("New plot", systemImage: "plus") { adding = true }
                             .buttonStyle(.glass).controlSize(.large)
                             .popover(isPresented: $adding, arrowEdge: .trailing) { PlotChooser(sim: sim) }
@@ -273,6 +273,20 @@ struct PlotCard: View {
     var still = false
     @State private var tools = MarkTools()
     @State private var reveal: Float = 0
+    @State private var changing = false
+    @Environment(Store.self) private var store: Store?
+
+    /// Keeps the place of the plot and the drawings on it.
+    private func replace(with new: PlotSpec) {
+        guard let i = sim.rec.plots.firstIndex(where: { $0.id == spec.id }), new.id == spec.id || !sim.rec.plots.contains(where: { $0.id == new.id }) else { return }
+        let old = spec.id
+        if focus == .plot(old) { focus = .plot(new.id) }
+        for n in sim.rec.notes.indices { for end in ["", " whole"] where sim.rec.notes[n].plot == old + end { sim.rec.notes[n].plot = new.id + end } }
+        sim.rec.plots[i] = new
+        // A plot that was made here stays the same in every simulation.
+        if let store, let j = store.myPlots.firstIndex(where: { $0.id == old }) { store.myPlots[j] = new }
+        if sim.rec.done { store?.save(sim) }
+    }
 
     private var lowerName: String { spec.name.prefix(1).lowercased() + spec.name.dropFirst() }
     /// An outside code only writes what its deck asks for.
@@ -287,6 +301,7 @@ struct PlotCard: View {
                 if tools.active { MarkBar(tools: tools, sim: sim) } else { Text(spec.name).font(Theme.title) }
                 Spacer()
                 if !still {
+                if spec.form != .map { IconButton(name: "Change lines, colors and legend", symbol: "paintpalette") { changing = true } }
                 if canZoom { IconButton(name: sim.wholeBox ? "Zoom to the plasma" : "Show the whole box", symbol: sim.wholeBox ? "arrow.right.and.line.vertical.and.arrow.left" : "arrow.left.and.line.vertical.and.arrow.right") { sim.wholeBox.toggle() } }
                 IconButton(name: tools.active ? "Stop drawing" : "Draw on this plot", symbol: "pencil.and.scribble", on: tools.active) { tools.active.toggle(); tools.editing = nil; tools.selected = nil }
                 IconButton(name: maximized ? "Show all plots" : "Maximize plot", symbol: maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
@@ -300,10 +315,15 @@ struct PlotCard: View {
                 else if spec.form == .map { mapPlot } else { linePlot }
             }
             .frame(maxHeight: .infinity)
+            if !notWritten { PlotKey(spec: spec, map: spec.form == .map ? sim.frame?.maps[spec.name] : nil, kind: sim.kind) }
         }
         .padding(14)
+        .popover(isPresented: $changing, arrowEdge: .trailing) {
+            PlotMaker(sim: sim, changing: spec, back: { changing = false }, add: { replace(with: $0); changing = false }).padding(16).frame(width: 420, height: 660)
+        }
         .background(.black, in: .rect(cornerRadius: 14, style: .continuous))
         .contextMenu {
+            if spec.form != .map { Button("Change Lines, Colors and Legend") { changing = true } }
             Button("Copy Image") { Exporter.copy(sim, spec) }
             Button("Remove Plot") { sim.rec.plots.removeAll { $0.id == spec.id } }
         }
@@ -337,11 +357,11 @@ struct PlotCard: View {
     }
 
     @ViewBuilder private var linePlot: some View {
-        let line = sim.line(spec, whole: sim.wholeBox)
-        if line.points.count < 2 {
-            Text(line.problem ?? "Run the simulation to plot \(lowerName).").foregroundStyle(Theme.dim).frame(maxWidth: .infinity, maxHeight: .infinity)
+        let all = sim.series(spec, whole: sim.wholeBox)
+        if !all.contains(where: { $0.line.points.count > 1 }) {
+            Text(all.lazy.compactMap(\.line.problem).first ?? "Run the simulation to plot \(lowerName).").foregroundStyle(Theme.dim).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            LineChart(line: line, spec: spec, color: sim.kind.color, time: spec.form == .history && sim.scrub != nil ? sim.frame?.time : nil)
+            LineChart(series: all, spec: spec, time: spec.form == .history && sim.scrub != nil ? sim.frame?.time : nil)
                 .chartOverlay { proxy in GeometryReader { g in if let f = proxy.plotFrame { marks(in: g[f]) } } }
         }
     }
@@ -350,19 +370,29 @@ struct PlotCard: View {
 }
 
 struct LineChart: View {
-    var line: Line
+    var series: [Series]
     var spec: PlotSpec
-    var color: Color
     var time: Double?
+
+    /// Wide enough for every line that has something to show.
+    private func range(_ of: (Line) -> ClosedRange<Double>) -> ClosedRange<Double> {
+        let r = series.filter { !$0.line.points.isEmpty }.map { of($0.line) }
+        guard let lo = r.map(\.lowerBound).min(), let hi = r.map(\.upperBound).max() else { return 0...1 }
+        return lo...hi
+    }
 
     var body: some View {
         Chart {
-            ForEach(line.points) { LineMark(x: .value(spec.xLabel, $0.x), y: .value(spec.yLabel, $0.y), series: .value("part", $0.part)).lineStyle(.init(lineWidth: 1.5)) }
+            ForEach(series) { s in
+                ForEach(s.line.points) { p in
+                    LineMark(x: .value(spec.xLabel, p.x), y: .value(spec.yLabel, p.y), series: .value("part", "\(s.id) \(p.part)"))
+                        .lineStyle(.init(lineWidth: 1.5)).foregroundStyle(s.color)
+                }
+            }
             if let time { RuleMark(x: .value("t", time)).foregroundStyle(Theme.dim).lineStyle(.init(lineWidth: 1)) }
         }
-        .foregroundStyle(color)
-        .chartXScale(domain: line.x)
-        .chartYScale(domain: line.y, type: spec.log ? .log : .linear)
+        .chartXScale(domain: range(\.x))
+        .chartYScale(domain: range(\.y), type: spec.log ? .log : .linear)
         .chartPlotStyle { $0.clipped() }
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { AxisGridLine().foregroundStyle(.white.opacity(0.07)); AxisValueLabel().font(Theme.label).foregroundStyle(Theme.dim) } }
         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { v in

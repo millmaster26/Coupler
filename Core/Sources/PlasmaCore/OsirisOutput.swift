@@ -16,6 +16,10 @@ final class OsirisOutput {
     let folder: URL, stepsPerDump: Int, stride: Int
     /// Folder names of the species with negative charge.
     private let electrons: Set<String>
+    /// Folder names of all species, in the order of the deck.
+    private let species: [String]
+    /// Folder names of the species with the mass of a proton.
+    private let protons: Set<String>
     private var nextDump = 0
     private var rows = 0
     private var energies: [Int: [String: Double]] = [:]
@@ -23,7 +27,7 @@ final class OsirisOutput {
     private(set) var plots: [PlotSpec] = []
 
     init(folder: URL, deck: OsirisDeck) {
-        self.folder = folder; electrons = deck.electrons; stepsPerDump = deck.stepsPerDump
+        self.folder = folder; electrons = deck.electrons; species = deck.species.map(\.name); protons = Set(deck.species.filter { abs($0.rqm - 1836) < 2 }.map(\.name)); stepsPerDump = deck.stepsPerDump
         // Long runs can write thousands of dumps. About 240 are enough to play back.
         stride = max(1, Int(min(1e6, deck.dumps / 240).rounded(.up)))
     }
@@ -55,22 +59,26 @@ final class OsirisOutput {
             return t.components(separatedBy: "\n").dropLast().map { $0.split(separator: " ").compactMap { Double($0) } }.filter { $0.count >= 4 }
         }
         let field = table("fld_ene")
-        let species = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
-            .filter { $0.hasPrefix("par") && $0.hasSuffix("_ene") }.sorted().map(table)
-        let n = ([field].filter { !$0.isEmpty } + species).map(\.count).min() ?? 0
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+            .filter { $0.hasPrefix("par") && $0.hasSuffix("_ene") }.sorted()
+        let tables = files.map(table)
+        // par02_ene belongs to the second species in the deck.
+        let names = files.map { f in Int(f.dropFirst(3).prefix { $0.isNumber }).flatMap { species.indices.contains($0 - 1) ? species[$0 - 1] : nil } }
+        let n = ([field].filter { !$0.isEmpty } + tables).map(\.count).min() ?? 0
         guard n > rows else { return }
         for i in rows..<n {
-            let ref = field.isEmpty ? species[0][i] : field[i]
+            let ref = field.isEmpty ? tables[0][i] : field[i]
             // Different output rates cannot be lined up row by row.
-            guard species.allSatisfy({ $0[i][0] == ref[0] }) else { break }
+            guard tables.allSatisfy({ $0[i][0] == ref[0] }) else { break }
             var s: [String: Double] = [:]
             if !field.isEmpty { s["Field energy"] = field[i].dropFirst(2).reduce(0, +) }
-            if !species.isEmpty { s["Kinetic energy"] = species.reduce(0) { $0 + $1[i][3] } }
+            if !tables.isEmpty { s["Kinetic energy"] = tables.reduce(0) { $0 + $1[i][3] } }
+            if tables.count > 1 { for (t, name) in zip(tables, names) { if let name { s["Kinetic energy, \(name.replacingOccurrences(of: "_", with: " "))"] = t[i][3] } } }
             if let f = s["Field energy"], let k = s["Kinetic energy"] { s["Total energy"] = f + k }
             energies[Int(ref[0])] = s
             out.times.append(ref[1])
             for (k, v) in s { out.history[k, default: []].append(v) }
-            for k in ["Field energy", "Kinetic energy", "Total energy"] where s[k] != nil {
+            for k in ["Field energy", "Kinetic energy", "Total energy"] + s.keys.filter({ $0.hasPrefix("Kinetic energy, ") }).sorted() where s[k] != nil {
                 note(PlotSpec(name: k, form: .history, xLabel: "t", yLabel: "energy", log: k == "Field energy"))
             }
         }
@@ -84,7 +92,14 @@ final class OsirisOutput {
 
     private func frame(_ n: Int, _ files: [URL]) -> Frame? {
         var found: [(quantity: String, species: String, grid: ZDFGrid)] = []
+        var energy: [Double]?
         for u in files {
+            let folders = u.deletingLastPathComponent().pathComponents
+            if folders.suffix(2).first == "RAW" {
+                // MS/RAW/<species>. The energy of each particle, in units of its mass.
+                if let s = folders.last, protons.contains(s), let d = try? Data(contentsOf: u), let e = try? ZDFGrid.particles(d, "ene") { energy = (energy ?? []) + e }
+                continue
+            }
             guard let g = try? ZDFGrid(u), g.nx.count <= 2 else { continue }
             let path = u.deletingLastPathComponent().pathComponents
             guard let ms = path.lastIndex(of: "MS"), path.count > ms + 2 else { continue }
@@ -100,6 +115,12 @@ final class OsirisOutput {
         var f = last
         f.time = time
         f.scalars = energies[n * stepsPerDump] ?? [:]
+        if let s = energy.flatMap(ProtonSpectrum.init) {
+            f.scalars[ProtonSpectrum.cutoffName] = s.cutoff
+            f.profiles[ProtonSpectrum.name] = s.profile
+            note(PlotSpec(name: ProtonSpectrum.name, form: .profile, xLabel: "MeV", yLabel: "protons", log: true))
+            note(PlotSpec(name: ProtonSpectrum.cutoffName, form: .history, xLabel: "t", yLabel: "MeV"))
+        }
         var quantities: [String] = []
         for p in found where !quantities.contains(p.quantity) { quantities.append(p.quantity) }
         for q in quantities {
@@ -162,5 +183,25 @@ final class OsirisOutput {
         case "ene": return "Kinetic energy density"
         default: return id
         }
+    }
+}
+
+/// How many proton macro-particles there are at each energy.
+struct ProtonSpectrum {
+    static let name = "Proton energy spectrum", cutoffName = "Proton cutoff energy"
+    /// Proton rest energy in MeV.
+    static let rest = 938.272
+    /// Bins are 0.0005 of the rest energy wide, which is 0.47 MeV. The cutoff is the highest bin with at least 5 particles.
+    static let width = 0.0005, least = 5.0
+    var profile: Profile
+    var cutoff: Double
+
+    init?(_ energies: [Double]) {
+        let good = energies.filter { $0.isFinite && $0 >= 0 }
+        guard let top = good.max() else { return nil }
+        var bins = [Double](repeating: 0, count: min(20_000, Int(min(1e6, top / Self.width)) + 1))
+        for e in good { let i = Int(min(1e6, e / Self.width)); if i < bins.count { bins[i] += 1 } }
+        cutoff = bins.lastIndex { $0 >= Self.least }.map { (Double($0) + 0.5) * Self.width * Self.rest } ?? 0
+        profile = Profile(x0: 0, x1: Double(bins.count) * Self.width * Self.rest, y: bins)
     }
 }

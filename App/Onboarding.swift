@@ -196,7 +196,7 @@ struct CodesStep: View {
                     }
                 }
             }
-            Text("There is also a built-in solver for each, so you can start without installing anything.").foregroundStyle(Theme.dim)
+            Text("Codes that are not on this Mac are downloaded and compiled for you. The built-in solvers work right away. Coupler can run and plot OSIRIS so far, and only sets up the others.").foregroundStyle(Theme.dim)
         }
         .task {
             let hit = await Task.detached { Set(Computer.codes.filter { Computer.find($0.binaries) != nil }.map(\.id)) }.value
@@ -238,6 +238,7 @@ struct SetupStep: View {
     @State private var checks = ["Compilers", "Codes", "Particle solver", "Fluid solver", "Example simulations"].map { Check(id: $0) }
     @State private var progress = 0.0
     @State private var finished = false
+    @AppStorage("codes") private var chosen = ""
 
     var body: some View {
         HStack(spacing: 56) {
@@ -250,13 +251,14 @@ struct SetupStep: View {
                         Text(c.result ?? " ").foregroundStyle(c.ok ? Theme.dim : .red)
                     }
                 }
+                ScrollView { InstallList(all: true) }.scrollIndicators(.never).frame(maxHeight: 210).fixedSize(horizontal: false, vertical: true)
                 Button("Show simulations") { store.onboarded = true }
                     .buttonStyle(PrimaryButton())
                     .keyboardShortcut(.defaultAction)
                     .opacity(finished ? 1 : 0).disabled(!finished)
                     .padding(.top, 8)
             }
-            .frame(width: 400, alignment: .leading)
+            .frame(width: 480, alignment: .leading)
         }
         .task { await work() }
     }
@@ -270,6 +272,7 @@ struct SetupStep: View {
         let tools = await Task.detached { ["gfortran", "mpirun", "h5cc", "cmake"].filter { Computer.find([$0]) != nil } }.value
         finish(0, tools.isEmpty ? "None found. The built-in solvers don't need them" : "Found " + tools.joined(separator: ", "))
         let codes = await Task.detached { Computer.codes.filter { Computer.find($0.binaries) != nil }.map(\.id) }.value
+        store.installer.begin(chosen.items.sorted())
         finish(1, codes.isEmpty ? "Using the built-in solvers" : "Found " + codes.joined(separator: ", "))
         let landau = await Task.detached { SelfCheck.landauRate() }.value
         finish(2, String(format: "Landau damping rate %.3f, theory %.3f", landau, SelfCheck.landauTheory), ok: abs(landau - SelfCheck.landauTheory) < 0.012)

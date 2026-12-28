@@ -60,6 +60,21 @@ public protocol Solver: AnyObject {
     func frame() -> Frame
 }
 
+/// One coloured line.
+public struct PlotLine: Codable, Hashable, Sendable, Identifiable {
+    /// Starting colours, easy to tell apart on black. Any other colour can be picked.
+    public static let palette = ["#4A95F0", "#E8683C", "#3DB873", "#A06BEB", "#FFB021", "#F08CC0", "#45C9C9", "#A8A8A8"]
+    public var id = UUID()
+    /// Its name in the legend.
+    public var name: String
+    /// Red, green and blue, as #RRGGBB.
+    public var color: String
+    public var formula: String
+    /// Another simulation to take the numbers from. Nil for the one the plot is in.
+    public var run: UUID?
+    public init(name: String, color: String, formula: String, run: UUID? = nil) { self.name = name; self.color = color; self.formula = formula; self.run = run }
+}
+
 public struct PlotSpec: Codable, Hashable, Sendable, Identifiable {
     public enum Form: String, Codable, Sendable { case map, profile, history }
     public var name: String
@@ -68,7 +83,11 @@ public struct PlotSpec: Codable, Hashable, Sendable, Identifiable {
     public var log = false
     /// Set for plots that are calculated from other quantities.
     public var formula: String?
-    public var id: String { form.rawValue + name + (formula ?? "") }
+    /// Several lines in one plot, each with its own colour and its own name in the legend.
+    public var lines: [PlotLine]?
+    /// What the colours mean, in the words of the person who made the plot.
+    public var note: String?
+    public var id: String { form.rawValue + name + (formula ?? "") + (lines ?? []).map { $0.formula + ($0.run?.uuidString ?? "") }.joined(separator: "|") }
 
     public init(name: String, form: Form, xLabel: String, yLabel: String, log: Bool = false, formula: String? = nil) {
         self.name = name; self.form = form; self.xLabel = xLabel; self.yLabel = yLabel; self.log = log; self.formula = formula

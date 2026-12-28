@@ -15,7 +15,7 @@ enum Computer {
         .init(id: "FLASH", kind: "hydro", binaries: ["flash4", "flashx"]),
         .init(id: "Athena++", kind: "hydro", binaries: ["athena"]),
         .init(id: "PLUTO", kind: "hydro", binaries: ["pluto"]),
-        .init(id: "Castro", kind: "hydro", binaries: ["Castro2d.gnu.ex", "Castro3d.gnu.ex"]),
+        .init(id: "Castro", kind: "hydro", binaries: ["Castro1d.ex", "Castro2d.gnu.ex", "Castro3d.gnu.ex"]),
     ]
 
     static func sysctl(_ key: String) -> String {

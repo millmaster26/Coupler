@@ -11,7 +11,7 @@ One Mac app for setting up, running and plotting plasma simulations, so nobody n
 - The `deslop-ui` skill applies. This file wins where they conflict.
 - Black background. Computer Modern for titles and readouts, system font for controls, monospace for deck text only.
 - Four sizes: 34, 20, 13, 11.
-- Amber means particle-in-cell, blue means hydro. Colour is not used for anything else, apart from red for errors. The ramps are sampled from the Oppenheimer stills in Eagle.
+- Amber means particle-in-cell, blue means hydro. Red means an error. Lines in a plot have the colours the person picks, and a legend and a sentence say what they mean. The ramps are sampled from the Oppenheimer stills in Eagle.
 - Pictures are fields drawn in digits, never photos. They come from solver output.
 - Titles and equations write themselves on, as in Manim.
 - macOS uses Liquid Glass. Windows and Linux will use Material 3 Expressive.
@@ -57,6 +57,18 @@ One Mac app for setting up, running and plotting plasma simulations, so nobody n
 - A 1D deck that asks for more processes than this Mac has cores runs with one. The deck itself is not changed.
 - `PLASMA_DATA=<folder>` gives a test copy of the app its own data.
 
+## Setting up codes
+
+- `CodeSetup.swift` holds one script that downloads, compiles and tests each code in `~/plasma-codes`. Every code is pinned to one version.
+- A program is offered to the app only after its test run. Homebrew packages are installed only after pressing Install.
+- FLASH is not downloaded, because its owners approve each user.
+- Athena++, PLUTO and Castro are compiled for one problem at a time. Setup builds the Sod shock tube.
+
+## AI chats
+
+- With Simulation > Share Plots with AI Chats on, finished runs are copied to the `Chat` folder in the app's data. Turning it off moves that folder to the Trash.
+- `Chat/coupler_mcp.py` is a read-only MCP server for that folder.
+
 ## Perlmutter
 
 - Sign-in uses the Mac's own `ssh`. The password and code go to `ssh` through a pipe and are never saved. NERSC's host key is built in. The connection closes 8 hours after its last use.
@@ -70,7 +82,8 @@ One Mac app for setting up, running and plotting plasma simulations, so nobody n
 
 ## Not built
 
-- Running EPOCH, FLASH or any outside code other than OSIRIS. They are only detected or selected.
+- Running or plotting any outside code other than OSIRIS. The others are only compiled and tested.
+- Colouring phase space by where each particle started.
 - OSIRIS in 2D and 3D. Only the 1D build has been tested.
 - Any supercomputer other than Perlmutter.
 - Sharing plots with other people. Community plots are a fixed set for now.

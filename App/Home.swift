@@ -3,11 +3,20 @@ import PlasmaCore
 
 struct Home: View {
     @Environment(Store.self) private var store
+    @State private var naming = false
+    @State private var name = ""
+    /// The folder that gets a new name. Nil while making one.
+    @State private var old: String?
+
+    private func ask(_ path: String?) { old = path; name = path.map(Store.name) ?? ""; naming = true }
 
     var body: some View {
         ScrollView {
+            if !store.place.isEmpty { FolderPath().padding([.horizontal, .top], 28) }
+            if !store.installer.unfinished.isEmpty { InstallList().padding(18).panel().padding([.horizontal, .top], 28) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 420), spacing: 24)], alignment: .leading, spacing: 28) {
                 NewCard { store.choosingProblem = true }
+                if store.search.isEmpty { ForEach(store.subfolders(of: store.place), id: \.self) { f in FolderCard(path: f) { ask(f) } } }
                 ForEach(store.filtered) { s in SimCard(sim: s) }
             }
             .padding(28)
@@ -15,7 +24,15 @@ struct Home: View {
         .scrollIndicators(.never)
         .navigationTitle("Simulations")
         .searchable(text: Bindable(store).search, placement: .toolbar, prompt: "Search simulations")
+        .alert(old == nil ? "New folder" : "Rename folder", isPresented: $naming) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button(old == nil ? "Create" : "Rename") { if let old { store.renameFolder(old, name) } else { store.addFolder(name, in: store.place) } }
+        }
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Folder", systemImage: "folder.badge.plus") { ask(nil) }.help(store.place.isEmpty ? "New folder" : "New folder inside \(Store.name(store.place))")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Perlmutter", systemImage: "server.rack") { store.showPerlmutter() }.labelStyle(.titleAndIcon)
                     .help(store.perlmutter.phase == .signedIn ? "Show your allocations" : "Sign in and show your allocations")
@@ -204,6 +221,7 @@ struct SimMenu: View {
     @Environment(Store.self) private var store
     var body: some View {
         if let f = sim.runFolder { Button("Show Run Folder in Finder") { NSWorkspace.shared.activateFileViewerSelecting([f]) } }
+        MoveMenu(sim: sim)
         Button("Move to Trash", role: .destructive) { store.delete(sim) }.disabled(sim.locked)
     }
 }

@@ -11,13 +11,62 @@ struct Line {
     var problem: String?
 }
 
+/// One line of a plot with its colour and its name in the legend.
+struct Series: Identifiable { var id: Int; var name: String; var color: Color; var line: Line }
+
+extension Color {
+    /// From #RRGGBB.
+    init(hex: String) {
+        let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xEDEBE6
+        self.init(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
+    }
+    var hex: String {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return "#EDEBE6" }
+        func b(_ x: CGFloat) -> Int { Int((max(0, min(1, x)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", b(c.redComponent), b(c.greenComponent), b(c.blueComponent))
+    }
+}
+
+extension PlotSpec {
+    /// Says what the plot shows when its name alone does not.
+    var meaning: String? {
+        switch name {
+        case "Electron density": "Electrons per volume, in units of the reference density n0 in the deck."
+        case "Proton cutoff energy": "The highest 0.47 MeV wide bin that still holds at least 5 proton macro-particles."
+        case "Proton energy spectrum": "How many proton macro-particles are in each 0.47 MeV wide bin."
+        case "Field energy": "Energy in the electric and magnetic fields together."
+        default: name.hasPrefix("Kinetic energy, ") ? "Kinetic energy of one species, added up over all its particles, in deck units." : nil
+        }
+    }
+    /// The same plot with only one of its lines.
+    func only(_ l: PlotLine) -> PlotSpec { .init(name: l.name, form: form, xLabel: xLabel, yLabel: yLabel, log: log, formula: l.formula) }
+}
+
 extension Simulation {
-    func line(_ spec: PlotSpec, whole: Bool = true) -> Line {
-        let profile = spec.form == .profile, f = frame
+    /// The simulation a line takes its numbers from. Nil when it was deleted.
+    func source(_ l: PlotLine) -> Simulation? { l.run == nil || l.run == id ? self : store?.sims.first { $0.id == l.run } }
+
+    /// Every line of a plot. A plot without its own lines has one, in the colour of the code.
+    func series(_ spec: PlotSpec, whole: Bool = true) -> [Series] {
+        guard let lines = spec.lines, !lines.isEmpty else { return [Series(id: 0, name: spec.name, color: kind.color, line: line(spec, whole: whole))] }
+        return lines.enumerated().map { i, l in
+            guard let s = source(l) else { return Series(id: i, name: l.name, color: Color(hex: l.color), line: Line(problem: "The simulation for \(l.name) was deleted.")) }
+            // Other runs are shown at the moment closest to the one on screen here.
+            let t = frame?.time ?? 0
+            let f = s === self ? frame : s.rec.frames.min { abs($0.time - t) < abs($1.time - t) }
+            return Series(id: i, name: l.name, color: Color(hex: l.color), line: s.line(spec.only(l), whole: whole, at: f))
+        }
+    }
+
+    func line(_ spec: PlotSpec, whole: Bool = true, at other: Frame? = nil) -> Line {
+        let profile = spec.form == .profile, f = other ?? frame
         var xs: [Double] = [], ys: [Double] = [], out = Line()
-        func values(_ n: String) -> [Double]? { profile ? f?.profiles[n]?.y : rec.history[n] }
         do {
             let formula = try spec.formula.map { try Formula($0) }
+            let names = formula?.quantities ?? [spec.name]
+            // Some numbers, such as the proton cutoff, are only known at the times of some frames.
+            let sparse = profile || names.allSatisfy { rec.history[$0] != nil } ? [] : rec.frames.filter { f in names.allSatisfy { f.scalars[$0] != nil } }
+            func values(_ n: String) -> [Double]? { profile ? f?.profiles[n]?.y : sparse.isEmpty ? rec.history[n] : sparse.map { $0.scalars[n] ?? .nan } }
             if profile {
                 // A formula without a quantity, such as x ^ 2, borrows the axis of any profile along x.
                 let lead = formula == nil ? spec.name : formula!.quantities.first ?? plotChoices.first { $0.form == .profile && $0.xLabel == "x" }?.name ?? ""
@@ -29,7 +78,7 @@ extension Simulation {
                 out.x = p.x0 < p.x1 ? p.x0...p.x1 : 0...1
                 if !whole, spec.xLabel == "x", let r = plasmaRange, r.lowerBound >= p.x0, r.upperBound <= p.x1 { out.x = r }
             } else {
-                xs = rec.times
+                xs = sparse.isEmpty ? rec.times : sparse.map(\.time)
                 out.x = 0...max(rec.input.endTime, 1e-6)
             }
             ys = try formula?.values(axis: xs, values) ?? values(spec.name) ?? []
@@ -92,6 +141,7 @@ extension Simulation {
 
     /// An outside code only writes what its deck asks for.
     func writes(_ spec: PlotSpec) -> Bool {
+        if let lines = spec.lines, !lines.isEmpty { return lines.contains { l in source(l)?.writes(spec.only(l)) ?? false } }
         guard let have = rec.available, !have.isEmpty else { return true }
         let need = spec.formula.map { (try? Formula($0))?.quantities ?? [] } ?? [spec.name]
         return need.allSatisfy { n in have.contains { $0.name == n && $0.form == spec.form } }
@@ -138,12 +188,12 @@ struct PlotChooser: View {
                 .scrollIndicators(.never)
             }
         }
-        // One size for every tab, so the tabs stay under the pointer.
-        .padding(16).frame(width: 400, height: 470, alignment: .top)
+        // One size for every tab, so the tabs stay under the pointer. Making a plot needs more room.
+        .padding(16).frame(width: 420, height: making ? 660 : 470, alignment: .top)
     }
 
     private func add(_ s: PlotSpec) {
-        if !sim.rec.plots.contains(where: { $0.id == s.id }) { sim.rec.plots.append(s) }
+        if !sim.rec.plots.contains(where: { $0.id == s.id }) { sim.rec.plots.append(s); if sim.rec.done { store.save(sim) } }
         dismiss()
     }
 
@@ -168,66 +218,167 @@ struct PlotChooser: View {
     }
 }
 
-/// Makes a plot from a formula, with the result drawn while typing.
+/// Makes a plot from formulas, with the result drawn while typing. Each line has its own colour and its own name in the legend.
 struct PlotMaker: View {
     var sim: Simulation
+    var changing: PlotSpec?
     var back: () -> Void
     var add: (PlotSpec) -> Void
-    @State private var name = ""
-    @State private var form = PlotSpec.Form.profile
-    @State private var formula = ""
-    @State private var log = false
-    @State private var cursor: TextSelection?
+    @Environment(Store.self) private var store
+    @State private var name: String
+    @State private var form: PlotSpec.Form
+    @State private var lines: [PlotLine]
+    @State private var log: Bool
+    @State private var note: String
+    @State private var active: UUID?
 
-    private var spec: PlotSpec { .init(name: name.trimmingCharacters(in: .whitespaces), form: form, xLabel: form == .history ? "t" : "x", yLabel: "", log: log, formula: formula) }
-    private var quantities: [String] { sim.plotChoices.filter { $0.form == form && (form == .history || $0.xLabel == "x") }.map(\.name) }
+    init(sim: Simulation, changing old: PlotSpec? = nil, back: @escaping () -> Void, add: @escaping (PlotSpec) -> Void) {
+        self.sim = sim; changing = old; self.back = back; self.add = add
+        let first = PlotLine(name: old?.name ?? "", color: old == nil ? PlotLine.palette[0] : sim.kind.color.hex, formula: old.map { $0.formula ?? "[\($0.name)]" } ?? "")
+        _name = State(initialValue: old?.name ?? "")
+        _form = State(initialValue: old?.form ?? .profile)
+        _lines = State(initialValue: old?.lines ?? [first])
+        _log = State(initialValue: old?.log ?? false)
+        _note = State(initialValue: old?.note ?? "")
+    }
+
+    private var spec: PlotSpec {
+        let same = changing?.form == form
+        var s = PlotSpec(name: name.trimmingCharacters(in: .whitespaces), form: form, xLabel: same ? changing!.xLabel : form == .history ? "t" : "x", yLabel: same ? changing!.yLabel : "", log: log)
+        s.lines = lines
+        let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        s.note = n.isEmpty ? nil : n
+        return s
+    }
+    private func quantities(_ s: Simulation?) -> [String] { (s?.plotChoices ?? []).filter { $0.form == form && (form == .history || $0.xLabel == (changing?.xLabel ?? "x")) }.map(\.name) }
+    private var current: Int { lines.firstIndex { $0.id == active } ?? 0 }
+    /// Other finished runs that can be drawn next to this one.
+    private var others: [Simulation] { store.sims.filter { $0.id != sim.id && !$0.rec.frames.isEmpty && $0.rec.input.code == sim.rec.input.code } }
 
     var body: some View {
-        let line = formula.isEmpty ? Line() : sim.line(spec, whole: false)
+        let drawn = sim.series(spec, whole: false), some = drawn.contains { $0.line.points.count > 1 }
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 IconButton(name: "Back", symbol: "chevron.left", action: back)
-                Text("Make a plot").font(Theme.title)
+                Text(changing == nil ? "Make a plot" : "Change plot").font(Theme.title)
                 Spacer()
-                Segments(items: [(.profile, "Across x"), (.history, "Over time")], selection: $form)
+                if changing == nil { Segments(items: [(.profile, "Across x"), (.history, "Over time")], selection: $form) }
             }
-            field("Name") { TextField("", text: $name) }
-            field("Formula") { TextField("", text: $formula, selection: $cursor, axis: .vertical).lineLimit(1...4).font(Theme.deck).autocorrectionDisabled() }
-                .help("Use + - * / ^ and " + Formula.functions.joined(separator: ", "))
             ScrollView {
-                FlowRow(spacing: 6) {
-                    ForEach(quantities, id: \.self) { q in
-                        Button(q) { insert("[\(q)]") }.buttonStyle(.plain).font(Theme.label)
-                            .padding(.horizontal, 9).frame(height: 24).background(.white.opacity(0.09), in: .capsule).help("Add \(q) to the formula")
+                VStack(alignment: .leading, spacing: 12) {
+                    box("Name") { TextField("", text: $name) }
+                    Text("Lines").foregroundStyle(Theme.dim)
+                    ForEach($lines) { $l in row($l) }
+                    HStack(spacing: 8) {
+                        Button("Add line", systemImage: "plus") { append(name: "", formula: "", run: nil) }
+                        Menu("Compare with a run", systemImage: "square.on.square") {
+                            ForEach(others) { o in Button(o.rec.title) { compare(o) } }
+                        }
+                        .disabled(others.isEmpty || lines[current].formula.isEmpty).fixedSize()
                     }
+                    .buttonStyle(.glass)
+                    FlowRow(spacing: 6) {
+                        ForEach(quantities(sim.source(lines[current])), id: \.self) { q in
+                            Button(q) { lines[current].formula += "[\(q)]" }.buttonStyle(.plain).font(Theme.label)
+                                .padding(.horizontal, 9).frame(height: 24).background(.white.opacity(0.09), in: .capsule).help("Add \(q) to the formula of the chosen line")
+                        }
+                    }
+                    Text("What the colors mean").foregroundStyle(Theme.dim)
+                    TextField("Each color is one delay between the two lasers", text: $note, axis: .vertical).lineLimit(2...4).textFieldStyle(.plain)
+                        .padding(10).background(.white.opacity(0.09), in: .rect(cornerRadius: 7, style: .continuous)).accessibilityLabel("What the colors mean")
                 }
             }
-            .scrollIndicators(.never).frame(maxHeight: 88).fixedSize(horizontal: false, vertical: true)
-            LineChart(line: line, spec: spec, color: sim.kind.color, time: nil)
-                .overlay { if line.points.count < 2 { Text(formula.isEmpty ? "" : line.problem ?? (form == .history ? "Run the simulation to see this plot." : "")).foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding() } }
+            .scrollIndicators(.never)
+            LineChart(series: drawn, spec: spec, time: nil)
+                .overlay { if !some { Text(drawn.lazy.compactMap(\.line.problem).first ?? (form == .history && lines.contains { !$0.formula.isEmpty } ? "Run the simulation to see this plot." : "")).foregroundStyle(Theme.dim).multilineTextAlignment(.center).padding() } }
                 .frame(height: 150).padding(10).background(.black, in: .rect(cornerRadius: 12, style: .continuous))
             HStack {
                 Toggle("Log scale", isOn: $log).toggleStyle(.checkbox)
                 Spacer()
-                Button("Add plot") { add(spec) }.buttonStyle(PrimaryButton(color: sim.kind.color, large: false))
+                Button(changing == nil ? "Add plot" : "Save changes") { add(spec) }.buttonStyle(PrimaryButton(color: sim.kind.color, large: false))
                     .disabled(!ready).opacity(ready ? 1 : 0.4)
             }
         }
     }
 
-    private var ready: Bool { !spec.name.isEmpty && (try? Formula(formula)).map { $0.quantities.allSatisfy(quantities.contains) } == true }
-
-    private func insert(_ s: String) {
-        if case .selection(let r)? = cursor?.indices, r.lowerBound >= formula.startIndex, r.upperBound <= formula.endIndex { formula.replaceSubrange(r, with: s) } else { formula += s }
-        cursor = nil
+    private func row(_ l: Binding<PlotLine>) -> some View {
+        let v = l.wrappedValue
+        return VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                ColorPicker("Color of \(v.name)", selection: Binding(get: { Color(hex: v.color) }, set: { l.wrappedValue.color = $0.hex }), supportsOpacity: false).labelsHidden()
+                input { TextField("Name in the legend", text: l.name) }
+                if v.run != nil { Text(sim.source(v)?.rec.title ?? "Deleted").font(Theme.label).foregroundStyle(Theme.dim).lineLimit(1).frame(maxWidth: 90) }
+                Button("Remove line", systemImage: "minus.circle") { lines.removeAll { $0.id == v.id } }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Theme.dim)
+                    .disabled(lines.count < 2).opacity(lines.count < 2 ? 0 : 1)
+            }
+            input { TextField("Formula", text: l.formula, axis: .vertical).lineLimit(1...4).font(Theme.deck).autocorrectionDisabled() }
+                .help("Use + - * / ^ and " + Formula.functions.joined(separator: ", "))
+        }
+        .padding(8)
+        .overlay { if lines.count > 1, lines[current].id == v.id { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.25)) } }
+        .contentShape(.rect)
+        .simultaneousGesture(TapGesture().onEnded { active = v.id })
     }
 
-    private func field(_ label: String, @ViewBuilder _ input: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).foregroundStyle(Theme.dim).frame(width: 60, alignment: .leading)
-            input().textFieldStyle(.plain).labelsHidden().accessibilityLabel(label)
-                .padding(.horizontal, 10).padding(.vertical, 8).background(.white.opacity(0.09), in: .rect(cornerRadius: 7, style: .continuous))
+    private func append(name: String, formula: String, run: UUID?) {
+        let color = PlotLine.palette.first { c in !lines.contains { $0.color == c } } ?? PlotLine.palette[lines.count % PlotLine.palette.count]
+        let l = PlotLine(name: name, color: color, formula: formula, run: run)
+        lines.append(l); active = l.id
+    }
+
+    /// The same quantity from another run, named after that run.
+    private func compare(_ o: Simulation) {
+        let formula = lines[current].formula
+        if lines.count == 1, lines[0].run == nil, lines[0].name.isEmpty || lines[0].name == name { lines[0].name = sim.rec.title }
+        append(name: o.rec.title, formula: formula, run: o.id)
+    }
+
+    private var ready: Bool {
+        !spec.name.isEmpty && lines.allSatisfy { l in
+            let have = quantities(sim.source(l))
+            return (lines.count == 1 || !l.name.trimmingCharacters(in: .whitespaces).isEmpty) && (try? Formula(l.formula)).map { $0.quantities.allSatisfy(have.contains) } == true
         }
+    }
+
+    private func input(@ViewBuilder _ field: () -> some View) -> some View {
+        field().textFieldStyle(.plain).padding(.horizontal, 10).padding(.vertical, 8).background(.white.opacity(0.09), in: .rect(cornerRadius: 7, style: .continuous))
+    }
+    private func box(_ label: String, @ViewBuilder _ field: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline) { Text(label).foregroundStyle(Theme.dim); input(field).labelsHidden().accessibilityLabel(label) }
+    }
+}
+
+/// The legend, and a sentence on what the colours and the numbers mean.
+struct PlotKey: View {
+    var spec: PlotSpec
+    var map: ByteMap?
+    var kind: CodeKind
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let lines = spec.lines, lines.count > 1 {
+                FlowRow(spacing: 14) {
+                    ForEach(lines) { l in
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: l.color)).frame(width: 16, height: 3)
+                            Text(l.name).font(Theme.label)
+                        }
+                    }
+                }
+            }
+            if spec.form == .map, let map {
+                HStack(spacing: 8) {
+                    let phase = spec.name.hasPrefix("Phase space")
+                    Text(phase ? "Few particles" : Readouts.number(map.lo))
+                    LinearGradient(colors: kind.ramp.map { Color(red: Double($0.x), green: Double($0.y), blue: Double($0.z)) }, startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 120, height: 6).clipShape(.capsule)
+                    Text(phase ? "Many particles" : Readouts.number(map.hi))
+                }
+                .font(Theme.label).foregroundStyle(Theme.dim)
+            }
+            if let text = spec.note ?? spec.meaning { Text(text).font(Theme.label).foregroundStyle(Theme.dim).lineLimit(2).help(text) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

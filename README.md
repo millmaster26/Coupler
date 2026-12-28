@@ -35,6 +35,19 @@ The automated tests for job submission run against a local stand-in for Slurm, n
 
 - Fundamental and community plots, plus your own from a formula.
 
+**Setting up codes** (new, not tested on a Mac yet)
+
+- Downloads and compiles OSIRIS, EPOCH, WarpX, Smilei, Athena++, PLUTO and Castro when you choose them. FLASH needs approval from its owners first.
+- Coupler can only run and plot OSIRIS so far.
+
+**AI chats**
+
+- `Chat/coupler_mcp.py` lets an AI chat read the plots you share. Turn on Simulation > Share Plots with AI Chats, then add this to the MCP servers of your chat app, with the full path:
+
+```json
+{ "mcpServers": { "coupler": { "command": "/usr/bin/python3", "args": ["/full/path/to/Chat/coupler_mcp.py"] } } }
+```
+
 ## Checked against known results
 
 `swift test` compares the solvers with theory:

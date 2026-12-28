@@ -128,3 +128,36 @@ public struct ZDFGrid: Sendable {
         }
     }
 }
+
+extension ZDFGrid {
+    /// One quantity from a file of particles, such as "ene". Nil when the file has no such quantity.
+    static func particles(_ data: Data, _ wanted: String) throws -> [Double]? {
+        var r = Reader(data: data)
+        guard try r.bytes(4) == Data("ZDF1".utf8) else { throw Failure.notZDF }
+        var id: Int?, type = 0, out: [Double] = []
+        while r.at < data.count {
+            let tag = try r.u32(), record = try r.string(), length = try r.count64(), start = r.at
+            guard length <= data.count - start else { throw Failure.truncated }
+            switch tag >> 16 {
+            case 0x10 where record == wanted, 0x11 where record == wanted:
+                let chunked = tag >> 16 == 0x11
+                var n = 0
+                if chunked || tag & 0xffff >= 1 { n = try r.u32() }
+                type = try r.i32()
+                guard try r.u32() == 1 else { throw Failure.unsupported }
+                let total = try r.count64()
+                guard total <= data.count else { throw Failure.truncated }
+                if chunked { id = n; out = [Double](repeating: 0, count: total) } else { return try r.numbers(total, type) }
+            case 0x12:
+                guard let id, try r.u32() == id else { break }
+                let n = try r.count64(), from = try r.count64(); _ = try r.count64()
+                guard n <= out.count, from <= out.count - n else { throw Failure.unsupported }
+                let part = try r.numbers(n, type)
+                out.replaceSubrange(from..<from + n, with: part)
+            default: break
+            }
+            r.at = start + length
+        }
+        return id == nil ? nil : out
+    }
+}

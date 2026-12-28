@@ -24,6 +24,8 @@ struct Record: Codable {
     var notes: [Note] = []
     var done = false
     var viewed = false
+    /// Path of the folder on the home page, such as "SLAC/Water jet". Nil at the top.
+    var folder: String?
     var wallTime = 0.0
 
     init(title: String, input: Input) { self.title = title; plots = input.firstPlots; self.input = input }
@@ -334,8 +336,12 @@ struct Record: Codable {
     var open: UUID? { didSet { if open != nil { atPerlmutter = false } } }
     private(set) var atPerlmutter = false
     let perlmutter = Perlmutter()
+    let installer = CodeInstaller()
     var choosingProblem = false
     var search = ""
+    /// All folders on the home page, and the one that is open.
+    var folders = Store.readFolders()
+    var place = ""
     var onboarded: Bool { didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") } }
 
     @ObservationIgnored let folder: URL = {
@@ -397,11 +403,14 @@ struct Record: Codable {
 
     var current: Simulation? { sims.first { $0.id == open } }
     var filtered: [Simulation] {
-        search.isEmpty ? sims : sims.filter { ($0.rec.title + " " + $0.kind.short + " " + $0.kind.name + " " + $0.codeName).localizedCaseInsensitiveContains(search) }
+        // A search looks in every folder.
+        search.isEmpty ? sims.filter { ($0.rec.folder ?? "") == place } : sims.filter { ($0.rec.title + " " + $0.kind.short + " " + $0.kind.name + " " + $0.codeName).localizedCaseInsensitiveContains(search) }
     }
 
     @discardableResult func create(_ input: Input, title: String? = nil) -> Simulation {
-        let s = Simulation(Record(title: title ?? input.title ?? "Untitled", input: input), store: self)
+        var r = Record(title: title ?? input.title ?? "Untitled", input: input)
+        r.folder = place.isEmpty ? nil : place
+        let s = Simulation(r, store: self)
         sims.insert(s, at: 0)
         return s
     }
@@ -437,6 +446,7 @@ struct Record: Codable {
             let e = PropertyListEncoder(); e.outputFormat = .binary
             try? e.encode(rec).write(to: url, options: .atomic)
         }
+        ChatShare.write(s)
     }
 
     func delete(_ s: Simulation) {
@@ -444,6 +454,7 @@ struct Record: Codable {
         s.stop()
         if open == s.id { open = nil }
         sims.removeAll { $0.id == s.id }
+        ChatShare.remove(s.id)
         try? FileManager.default.trashItem(at: folder.appending(path: "\(s.id.uuidString).plasma"), resultingItemURL: nil)
         try? FileManager.default.trashItem(at: Self.runs.appending(path: s.id.uuidString), resultingItemURL: nil)
     }

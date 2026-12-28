@@ -122,6 +122,14 @@ public struct OsirisDeck: Codable, Sendable, Equatable {
     public var endTime: Double { numbers("time", "tmax").first ?? 0 }
     public var dimensions: Int { max(1, numbers("grid", "nx_p").count) }
     public var processes: Int { max(1, numbers("node_conf", "node_number").reduce(1) { $0 * Int(max(1, min(4096, $1))) }) }
+    /// All species with their folder names and their mass over charge.
+    var species: [(name: String, rqm: Double)] {
+        sections.filter { $0.name == "species" }.enumerated().map { i, s in
+            let q = s.entries.first { $0.key == "rqm" }?.values.first.flatMap { Self.number($0.text) } ?? 0
+            let n = s.entries.first { $0.key == "name" }?.values.first?.text.trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")) ?? "species \(i + 1)"
+            return (n.replacingOccurrences(of: " ", with: "_"), q)
+        }
+    }
     /// Folder names of the species with negative charge.
     var electrons: Set<String> {
         Set(sections.filter { $0.name == "species" }.enumerated().compactMap { i, s in
