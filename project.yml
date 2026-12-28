@@ -1,0 +1,28 @@
+name: T3ForPlasmaCodes
+options: { bundleIdPrefix: com.dakshrana, deploymentTarget: { macOS: "26.0" } }
+packages: { PlasmaCore: { path: Core } }
+targets:
+  T3ForPlasmaCodes:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies: [{ package: PlasmaCore }]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.dakshrana.t3forplasmacodes
+        CODE_SIGN_IDENTITY: "-"
+        # Placeholder. Change this line to rename the app everywhere.
+        PRODUCT_NAME: T3 For Plasma Codes
+        PRODUCT_MODULE_NAME: PlasmaApp
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_HARDENED_RUNTIME: NO
+        ONLY_ACTIVE_ARCH: YES
+    info:
+      path: App/Info.plist
+      properties:
+        ATSApplicationFontsPath: "."
+        LSApplicationCategoryType: public.app-category.education
+        CFBundleDisplayName: $(PRODUCT_NAME)
+        LSMinimumSystemVersion: "26.0"
