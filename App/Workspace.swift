@@ -218,7 +218,7 @@ struct PlotsPane: View {
             Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
                 .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).disabled(sim.status == .running)
             Slider(value: Binding(get: { Double(sim.scrub ?? last) }, set: { sim.scrub = Int($0) == last ? nil : Int($0) }), in: 0...Double(last))
-                .tint(sim.kind.color).accessibilityLabel("Time")
+                .tint(.white).accessibilityLabel("Time")
             Text("t = " + String(format: "%.2f", sim.frame?.time ?? 0)).monospacedDigit().frame(width: 74, alignment: .trailing)
         }
         .task(id: playing) {

@@ -73,7 +73,7 @@ struct FolderCard: View {
         let n = store.inside(path).count
         Button { store.place = path } label: {
             VStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(hover ? Theme.raised : Theme.panel).aspectRatio(1.5, contentMode: .fit)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(hover ? Theme.raised : Theme.panel).stroke(Theme.edge).aspectRatio(1.5, contentMode: .fit)
                     .overlay { Image(systemName: "folder").font(.system(size: 34, weight: .light)).foregroundStyle(hover ? Theme.ink : Theme.dim) }
                 CardLabel(title: Store.name(path), detail: n == 1 ? "1 simulation" : "\(n) simulations")
             }

@@ -1,22 +1,26 @@
 import SwiftUI
 import PlasmaCore
 
-/// Four sizes only: 34, 20, 13, 11. Computer Modern for titles and readouts,
-/// the system font for controls, monospace for deck text.
+/// Four sizes only: 34, 20, 13, 11. The system font for titles and controls,
+/// Computer Modern for equations and the opening, monospace for deck text.
 enum Theme {
     /// Comes from PRODUCT_NAME in project.yml.
     static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Coupler"
 
-    static let display = Font.custom("KaTeX_Main-Bold", size: 34)
-    static let title = Font.custom("KaTeX_Main-Regular", size: 20)
+    static let display = Font.system(size: 34, weight: .medium)
+    static let title = Font.system(size: 20, weight: .medium)
     static let body = Font.system(size: 13)
     static let label = Font.system(size: 11)
     static let deck = Font.system(size: 13, design: .monospaced)
 
     static let ink = Color(red: 0.93, green: 0.92, blue: 0.90)
     static let dim = Color(white: 0.58)
-    static let panel = Color(white: 0.055)
+    /// Charcoal rather than black, so that plots, which are black, sit in it like a screen.
+    static let back = Color(white: 0.047)
+    static let panel = Color(white: 0.075)
     static let raised = Color(white: 0.11)
+    /// The hairline around panels and cards.
+    static let edge = Color.white.opacity(0.09)
 }
 
 extension CodeKind {
@@ -36,6 +40,7 @@ struct Panel: ViewModifier {
     var radius: CGFloat = 18
     func body(content: Content) -> some View {
         content.background(Theme.panel, in: .rect(cornerRadius: radius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.edge).allowsHitTesting(false) }
     }
 }
 extension View { func panel(_ r: CGFloat = 18) -> some View { modifier(Panel(radius: r)) } }
@@ -47,7 +52,8 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13, weight: .semibold)).foregroundStyle(.black)
             .padding(.horizontal, large ? 20 : 14).frame(height: large ? 38 : 30)
-            .background(color.opacity(configuration.isPressed ? 0.75 : 1), in: .capsule)
+            .background(LinearGradient(colors: [color, color.mix(with: .black, by: 0.25)], startPoint: .top, endPoint: .bottom).opacity(configuration.isPressed ? 0.75 : 1), in: .capsule)
+            .overlay { Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5).allowsHitTesting(false) }
             .contentShape(.capsule)
     }
 }

@@ -9,7 +9,7 @@ One Mac app for setting up, running and plotting plasma simulations, so nobody n
 ## Rules
 
 - The `deslop-ui` skill applies. This file wins where they conflict.
-- Black background. Computer Modern for titles and readouts, system font for controls, monospace for deck text only.
+- Charcoal background with a hairline around panels, black plots, silver buttons, in the spirit of Flask (flask.do). System font for titles and controls, Computer Modern for equations and the opening, monospace for deck text only.
 - Four sizes: 34, 20, 13, 11.
 - Amber means particle-in-cell, blue means hydro. Red means an error. Lines in a plot have the colours the person picks, and a legend and a sentence say what they mean. The ramps are sampled from the Oppenheimer stills in Eagle.
 - Pictures are fields drawn in digits, never photos. They come from solver output.

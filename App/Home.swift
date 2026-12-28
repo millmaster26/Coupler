@@ -60,7 +60,7 @@ struct NewCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(hover ? Theme.raised : Theme.panel)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(hover ? Theme.raised : Theme.panel).stroke(Theme.edge)
                     .aspectRatio(1.5, contentMode: .fit)
                     .overlay { Image(systemName: "plus").font(.system(size: 34, weight: .light)).foregroundStyle(hover ? Theme.ink : Theme.dim) }
                 CardLabel(title: "New simulation", detail: "⌘N")

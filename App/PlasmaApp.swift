@@ -61,7 +61,7 @@ struct Root: View {
             if store.onboarded {
                 NavigationStack {
                     ZStack {
-                        Color.black.ignoresSafeArea()
+                        Theme.back.ignoresSafeArea()
                         if let s = store.current { Workspace(sim: s).id(s.id).transition(.opacity) }
                         else if store.atPerlmutter { PerlmutterPage().transition(.opacity) }
                         else { Home().transition(.opacity) }
@@ -75,6 +75,6 @@ struct Root: View {
             }
         }
         .animation(.smooth(duration: 0.6), value: store.onboarded)
-        .background(.black)
+        .background(Theme.back)
     }
 }
