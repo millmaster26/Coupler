@@ -1,8 +1,8 @@
-# T3 For Plasma Codes
+# Coupler
 
 A Mac app for setting up, running and plotting plasma simulations without a terminal.
 
-> **Work in progress.** Version 0.1, and the name is a working title.
+> **Work in progress.** Version 0.1. Some files still use the old working name, T3 For Plasma Codes.
 
 <!-- Screenshot or GIF of the workspace goes here -->
 
