@@ -1,6 +1,6 @@
-# T3 For Plasma Codes
+# Coupler
 
-Working title only. Daksh is choosing the real name. Change `PRODUCT_NAME` in `project.yml` to rename the app.
+Formerly T3 For Plasma Codes. Change `PRODUCT_NAME` in `project.yml` to rename the app.
 
 ## Goal
 

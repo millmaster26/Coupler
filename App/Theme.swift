@@ -5,7 +5,7 @@ import PlasmaCore
 /// the system font for controls, monospace for deck text.
 enum Theme {
     /// Comes from PRODUCT_NAME in project.yml.
-    static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "T3 For Plasma Codes"
+    static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Coupler"
 
     static let display = Font.custom("KaTeX_Main-Bold", size: 34)
     static let title = Font.custom("KaTeX_Main-Regular", size: 20)

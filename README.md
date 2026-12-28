@@ -2,7 +2,7 @@
 
 A Mac app for setting up, running and plotting plasma simulations without a terminal.
 
-> **Work in progress.** Version 0.1. Some files still use the old working name, T3 For Plasma Codes.
+> **Work in progress.** Version 0.1. The project files still use the old name, T3ForPlasmaCodes.
 
 <!-- Screenshot or GIF of the workspace goes here -->
 
