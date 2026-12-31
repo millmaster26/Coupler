@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="Coupler app icon"></p>
+
 <h1 align="center">Coupler</h1>
 
 <p align="center">A one-stop Mac app for plasma simulation tools, built to link hydro and particle-in-cell codes.</p>
