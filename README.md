@@ -6,8 +6,8 @@
 
 <table>
   <tr>
-    <th align="center">Home</th>
-    <th align="center">Workspace</th>
+    <th align="center" width="50%">Home</th>
+    <th align="center" width="50%">Workspace</th>
   </tr>
   <tr>
     <td><img src="docs/screenshot-home.png" alt="Coupler's home screen, with a card for each simulation"></td>
