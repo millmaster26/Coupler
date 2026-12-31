@@ -27,14 +27,14 @@
 
 One plasma problem often needs more than one code. A hydro code follows how a target expands, then a particle-in-cell (PIC) code follows how a laser accelerates particles from it. Each has its own input format, output files and plotting scripts, and moving a result from one to the next is usually done by hand.
 
-Coupler's job is to put those tools in one app and link them.
+Coupler's job is to put those tools in one app and link them. The link itself is still in development.
 
 ```mermaid
-flowchart LR
-    A["Hydro code"] -->|"plasma profile"| C(["Coupler"])
-    C -->|"starting conditions"| B["PIC code"]
-    A --> D["Plots and notes"]
-    B --> D
+flowchart TD
+    H["Hydro code"] --> C(["Coupler"])
+    P["PIC code"] --> C
+    C --> N["Next PIC run"]
+    C --> D["Plots and annotations"]
 ```
 
 ## Features
