@@ -1,43 +1,48 @@
-# Coupler
+<h1 align="center">Coupler</h1>
 
-A Mac app for setting up, running and plotting plasma simulations without a terminal.
+<p align="center">A Mac app for setting up, running and plotting plasma simulations without a terminal.</p>
 
-> **Work in progress.** Version 0.1. The project files still use the old name, T3ForPlasmaCodes.
+<p align="center"><b>Work in progress · Download coming soon</b></p>
 
-<!-- Screenshot or GIF of the workspace goes here -->
+<table>
+  <tr>
+    <th align="center">Home</th>
+    <th align="center">Workspace</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-home.png" alt="Coupler's home screen, with a card for each simulation"></td>
+    <td><img src="docs/screenshot-workspace.png" alt="A Kelvin-Helmholtz run, with plots on the left and the input deck on the right"></td>
+  </tr>
+</table>
 
-## What works now
+## Features
 
-**Built-in solvers**
+### Built-in Solvers
 
-| Solver | Method | Problems |
-| --- | --- | --- |
-| Particle-in-cell | 1D electrostatic, linear weighting, leapfrog push | Two-stream instability, Landau damping |
-| Hydrodynamics | 2D compressible Euler, second-order finite volume, HLLC fluxes | Kelvin-Helmholtz, Rayleigh-Taylor, blast wave, shock tube |
+- ⚡ **Particle-in-cell**: 1D electrostatic, for two-stream instability and Landau damping
+- 🌊 **Hydrodynamics**: 2D compressible Euler, for Kelvin-Helmholtz, Rayleigh-Taylor, blast waves and shock tubes
 
-**OSIRIS in 1D**
+### OSIRIS in 1D
 
-- Edits an OSIRIS input deck as simple number fields or as raw text. Changing a field changes only that number in the deck.
-- Checks the deck while you edit, by having OSIRIS run it for zero steps.
-- Runs OSIRIS on your Mac and plots whatever the deck writes out.
+- 🎛️ **Simple or raw input decks**: edit a deck as number fields or as text, and only the number you change is touched
+- ✅ **Checks as you edit**: OSIRIS runs the deck for zero steps to catch mistakes early
+- 💻 **Runs on your Mac**: plots whatever the deck writes out
 
-OSIRIS is not included. You need your own copy.
+### Perlmutter (NERSC)
 
-**Perlmutter (NERSC)**
+- 🔑 **Sign in**: uses your Mac's own `ssh` and shows your project allocations
+- 🚀 **Submit jobs**: sends OSIRIS jobs, tracks them, and copies results back to plot
+- 🔧 **Build OSIRIS there**: compiles it on Perlmutter from the source on your Mac
 
-- Signs in through your Mac's own `ssh` and shows your project allocations.
-- Submits OSIRIS jobs, tracks them, and copies the results back to plot.
-- Can build OSIRIS on Perlmutter from the source on your Mac.
+Job submission is tested against a local stand-in for Slurm, not Perlmutter itself.
 
-The automated tests for job submission run against a local stand-in for Slurm, not Perlmutter itself.
+### Plots
 
-**Plots**
+- 📈 **Fundamental and community plots**: plus your own from a formula
 
-- Fundamental and community plots, plus your own from a formula.
+## Checked Against Theory
 
-## Checked against known results
-
-`swift test` compares the solvers with theory:
+`swift test` compares the solvers with known results:
 
 | Test | Compared with | Tolerance |
 | --- | --- | --- |
@@ -46,34 +51,41 @@ The automated tests for job submission run against a local stand-in for Slurm, n
 | Sod shock tube densities | Exact solution | ±0.01 |
 | Kelvin-Helmholtz and Rayleigh-Taylor | Mass conservation | 10⁻⁹ |
 
-If OSIRIS is installed, the tests also check its two-stream growth and wakefield runs against theory.
+If OSIRIS is installed, the tests also check its two-stream growth and wakefield runs.
 
-## Build it
+## Requirements
 
-Needs macOS 26, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+- macOS 26 or later
+- Your own copy of OSIRIS for OSIRIS runs. It isn't included.
 
-```sh
+## Installation
+
+### Download
+
+Coming soon.
+
+### Build from Source
+
+Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
 brew install xcodegen
 ./build.sh run
 ```
 
 To run the physics tests:
 
-```sh
+```bash
 cd Core && swift test
 ```
 
-## How it's organized
+The project files still use the old name, T3ForPlasmaCodes.
 
-- `Core`: solvers, input decks, OSIRIS and remote connections. No interface code.
-- `App`: the SwiftUI Mac app.
-- `DESIGN.md`: design rules and screen list.
+## What's Next
 
-## Next
-
-- OSIRIS in 2D and 3D.
-- Other codes, such as EPOCH and FLASH.
-- Other supercomputers.
+- OSIRIS in 2D and 3D
+- Other codes, such as EPOCH and FLASH
+- Other supercomputers
 
 ## Credits
 
