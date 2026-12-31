@@ -1,44 +1,72 @@
 <h1 align="center">Coupler</h1>
 
-<p align="center">A Mac app for setting up, running and plotting plasma simulations without a terminal.</p>
+<p align="center">A one-stop Mac app for plasma simulation tools, built to link hydro and particle-in-cell codes.</p>
 
 <p align="center"><b>Work in progress · Download coming soon</b></p>
 
 <table>
   <tr>
-    <th align="center" width="50%">Home</th>
-    <th align="center" width="50%">Workspace</th>
+    <th align="center" width="50%">Choose your codes</th>
+    <th align="center" width="50%">Hydro and PIC in one place</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshot-home.png" alt="Coupler's home screen, with a card for each simulation"></td>
-    <td><img src="docs/screenshot-workspace.png" alt="A Kelvin-Helmholtz run, with plots on the left and the input deck on the right"></td>
+    <td><img src="docs/screenshot-codes.png" alt="Coupler's setup, listing particle-in-cell codes such as OSIRIS and EPOCH, and hydro codes such as FLASH"></td>
+    <td><img src="docs/screenshot-home.png" alt="Coupler's home screen, with a card for each hydro and particle-in-cell simulation"></td>
+  </tr>
+  <tr>
+    <th align="center">Plots made for you</th>
+    <th align="center">Annotate your plots</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-plots.png" alt="The plot picker, with density, pressure, vorticity and energy plots"></td>
+    <td><img src="docs/screenshot-annotate.png" alt="Drawing tools above a density plot, with a bubble labelled"></td>
   </tr>
 </table>
 
+## Why Coupler
+
+One plasma problem often needs more than one code. A hydro code follows how a target expands, then a particle-in-cell (PIC) code follows how a laser accelerates particles from it. Each has its own input format, output files and plotting scripts, and moving a result from one to the next is usually done by hand.
+
+Coupler's job is to put those tools in one app and link them.
+
+```mermaid
+flowchart LR
+    A["Hydro code"] -->|"plasma profile"| C(["Coupler"])
+    C -->|"starting conditions"| B["PIC code"]
+    A --> D["Plots and notes"]
+    B --> D
+```
+
 ## Features
 
-### Built-in Solvers
+| | Status |
+| --- | --- |
+| Hydro and PIC simulations in one app | Working, with built-in solvers |
+| OSIRIS in 1D, on your Mac | Working |
+| Automatic plots, your own formulas and annotations | Working |
+| OSIRIS jobs on Perlmutter | Built, tested against a local stand-in |
+| Linking hydro to PIC, and one PIC code to another | In development |
+| Running FLASH, EPOCH and other codes | Planned; Coupler can already detect them |
 
-- ⚡ **Particle-in-cell**: 1D electrostatic, for two-stream instability and Landau damping
-- 🌊 **Hydrodynamics**: 2D compressible Euler, for Kelvin-Helmholtz, Rayleigh-Taylor, blast waves and shock tubes
+### Link Codes (in development)
 
-### OSIRIS in 1D
+- 🔗 **Hydro to PIC**: start a PIC run from the plasma a hydro run ends with
+- 🔁 **PIC to PIC**: carry a result from one PIC code into another
+- 🧮 **Conversion handled for you**: Coupler does the calculation between the two codes
 
-- 🎛️ **Simple or raw input decks**: edit a deck as number fields or as text, and only the number you change is touched
-- ✅ **Checks as you edit**: OSIRIS runs the deck for zero steps to catch mistakes early
-- 💻 **Runs on your Mac**: plots whatever the deck writes out
+### Run Simulations
 
-### Perlmutter (NERSC)
+- ⚡ **Built-in PIC solver**: 1D electrostatic, for two-stream instability and Landau damping
+- 🌊 **Built-in hydro solver**: 2D compressible Euler, for Kelvin-Helmholtz, Rayleigh-Taylor, blast waves and shock tubes
+- 🎛️ **OSIRIS decks as fields or text**: change a number in either view, with mistakes caught as you edit
+- 🚀 **Supercomputer jobs**: sign in to Perlmutter (NERSC), build OSIRIS, submit jobs and copy results back
 
-- 🔑 **Sign in**: uses your Mac's own `ssh` and shows your project allocations
-- 🚀 **Submit jobs**: sends OSIRIS jobs, tracks them, and copies results back to plot
-- 🔧 **Build OSIRIS there**: compiles it on Perlmutter from the source on your Mac
+### Plot and Annotate
 
-Job submission is tested against a local stand-in for Slurm, not Perlmutter itself.
-
-### Plots
-
-- 📈 **Fundamental and community plots**: plus your own from a formula
+- 📈 **Automatic plots**: each run opens with its plots already drawn, with more in a picker
+- ➗ **Your own plots**: write a formula from anything the run saved
+- ✏️ **Annotations**: draw arrows, lines, boxes, circles and text on a plot, saved with the run
+- 📤 **Export**: save the input deck, data and plot images together
 
 ## Checked Against Theory
 
@@ -83,8 +111,9 @@ The project files still use the old name, T3ForPlasmaCodes.
 
 ## What's Next
 
+- Linking codes, starting with hydro to PIC
+- Running other codes, such as FLASH and EPOCH
 - OSIRIS in 2D and 3D
-- Other codes, such as EPOCH and FLASH
 - Other supercomputers
 
 ## Credits
